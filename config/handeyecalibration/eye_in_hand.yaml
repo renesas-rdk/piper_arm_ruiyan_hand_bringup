@@ -1,0 +1,6 @@
+# Example configuration after eye-in-hand calibration
+connect_link: "tool0"      # The name of the robot end-effector link
+
+# Example values from a hand-eye calibration
+position: [-0.070030, -0.013640, 0.032711]
+rpy: [-2.154352, -1.541167, 2.155993]
