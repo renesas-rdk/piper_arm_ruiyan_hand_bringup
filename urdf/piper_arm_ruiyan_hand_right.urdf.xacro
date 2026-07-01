@@ -5,21 +5,35 @@
   <xacro:include filename="$(find agilex_piper_arm_description)/urdf/agilex_piper_arm_macro.xacro" />
   <xacro:include filename="$(find ruiyan_rh2_hand_description)/urdf/ruiyan_hand_right_macro.xacro" />
   <xacro:include filename="$(find piper_arm_ruiyan_hand_bringup)/urdf/flange_macro.xacro" />
+  <xacro:include filename="$(find realsense2_description)/urdf/_d435.urdf.xacro" />
 
   <!-- Include ros2_control configurations -->
-  <xacro:include filename="$(find agilex_piper_ros2_control)/urdf/agilex_piper_macro.ros2_control.xacro" />
-  <xacro:include filename="$(find ruiyan_rh2_hand_ros2_control)/urdf/ruiyan_rh2_hand_macro.ros2_control.xacro" />
+  <xacro:include
+    filename="$(find agilex_piper_ros2_control)/urdf/agilex_piper_macro.ros2_control.xacro" />
+  <xacro:include
+    filename="$(find ruiyan_rh2_hand_ros2_control)/urdf/ruiyan_rh2_hand_macro.ros2_control.xacro" />
 
   <!-- Arguments for ros2_control configurations -->
-  <xacro:arg name="can_interface" default="can0"/>
-  <xacro:arg name="hand_id" default="1"/>
-  <xacro:arg name="use_mock_hardware" default="false"/>
-  <xacro:arg name="motion_mode" default="1"/>
-  <xacro:arg name="speed" default="50"/>
-  <xacro:arg name="prefix" default=""/>
+  <!-- agilex_piper_arm -->
+  <xacro:arg name="arm_can_interface" default="can2" />
+  <xacro:arg name="use_mock_hardware" default="false" />
+  <xacro:arg name="motion_mode" default="1" />
+  <xacro:arg name="arm_speed" default="50" />
+  <!-- ruiyan_rh_hand -->
+  <xacro:arg name="hand_can_interface" default="can1" />
+  <xacro:arg name="hand_speed" default="1500" />
+  <xacro:arg name="prefix" default="" />
+  <!-- Camera arguments -->
+  <xacro:arg name="use_nominal_extrinsics" default="false" />
+  <xacro:arg name="add_plug" default="false" />
+  <xacro:arg name="use_mesh" default="true" />
+
+  <xacro:arg name="camera_xyz" default="0 0 0" />
+  <xacro:arg name="camera_rpy" default="0 0 0" />
+  <xacro:arg name="connect_link" default="world"/>
 
   <!-- World link for fixing robot to ground -->
-  <link name="world"/>
+  <link name="world" />
 
   <!-- Instantiate the arm -->
   <xacro:agilex_piper_arm prefix="$(arg prefix)" parent="world">
@@ -29,30 +43,41 @@
   <!-- Instantiate the flange -->
   <xacro:flange prefix="$(arg prefix)" parent_link="$(arg prefix)tool0"
     flange_radius="0.025"
-    flange_length="0.015"
+    flange_length="0.030"
     flange_mass="0.05">
-    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <origin xyz="0 0 0" rpy="0 0 0" />
   </xacro:flange>
 
   <!-- Instantiate the right hand attached to the flange link -->
   <xacro:ruiyan_hand_right prefix="" parent="$(arg prefix)flange">
-    <origin xyz="0 0 0.015" rpy="0 0 0"/>
+    <origin xyz="0 0 0.02" rpy="0 0 0" />
   </xacro:ruiyan_hand_right>
+
+  <!-- Instantiate the camera -->
+  <xacro:sensor_d435
+      parent="$(arg prefix)$(arg connect_link)"
+      use_nominal_extrinsics="$(arg use_nominal_extrinsics)"
+      add_plug="$(arg add_plug)"
+      use_mesh="$(arg use_mesh)">
+      <origin xyz="$(arg camera_xyz)" rpy="$(arg camera_rpy)" />
+  </xacro:sensor_d435>
 
   <!-- Add ros2_control for the arm -->
   <xacro:agilex_piper_ros2_control
     name="agilex_piper_arm"
-    can_interface="$(arg can_interface)"
+    can_interface="$(arg arm_can_interface)"
     use_mock_hardware="$(arg use_mock_hardware)"
     include_gripper="false"
     motion_mode="$(arg motion_mode)"
-    speed="$(arg speed)"
-    prefix="$(arg prefix)"/>
+    speed="$(arg arm_speed)"
+    prefix="$(arg prefix)"
+  />
 
   <!-- Add ros2_control for the hand -->
   <xacro:ruiyan_rh2_hand_ros2_control
     name="ruiyan_rh2_hand"
-    hand_id="$(arg hand_id)"
+    can_interface="$(arg hand_can_interface)"
+    hand_speed="$(arg hand_speed)"
     use_mock_hardware="$(arg use_mock_hardware)"
     prefix="$(arg prefix)"
   />

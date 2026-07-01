@@ -1,0 +1,6 @@
+# Example configuration after eye-to-hand calibration
+connect_link: "base_link"      # The name of the robot base link
+
+# Example values from a hand-eye calibration
+position: [0.534138, -0.314440 , 0.748059]
+rpy: [-0.014573, 1.165379, 1.574451]

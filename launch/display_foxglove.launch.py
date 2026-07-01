@@ -40,7 +40,11 @@ from typing import List
 import xacro
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction
+from launch.actions import (
+    DeclareLaunchArgument,
+    IncludeLaunchDescription,
+    OpaqueFunction,
+)
 from launch.launch_description_sources import FrontendLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
@@ -48,60 +52,59 @@ from launch_ros.actions import Node
 
 def launch_setup(context, *args, **kwargs):
     """Setup function to evaluate launch configurations at runtime."""
-    package_name = 'piper_arm_ruiyan_hand_bringup'
+    package_name = "piper_arm_ruiyan_hand_bringup"
 
     # Get the hand_side value at runtime
-    hand_side_value = LaunchConfiguration('hand_side').perform(context)
+    hand_side_value = LaunchConfiguration("hand_side").perform(context)
+    use_mock_hardware_value = LaunchConfiguration("use_mock_hardware").perform(context)
 
     # Paths
     pkg_share = get_package_share_directory(package_name)
 
     # Select and process the appropriate XACRO file
-    if hand_side_value == 'left':
-        xacro_file = os.path.join(pkg_share, 'urdf', 'piper_arm_ruiyan_hand_left.urdf.xacro')
+    if hand_side_value == "left":
+        xacro_file = os.path.join(
+            pkg_share, "urdf", "piper_arm_ruiyan_hand_left.urdf.xacro"
+        )
     else:
-        xacro_file = os.path.join(pkg_share, 'urdf', 'piper_arm_ruiyan_hand_right.urdf.xacro')
+        xacro_file = os.path.join(
+            pkg_share, "urdf", "piper_arm_ruiyan_hand_right.urdf.xacro"
+        )
 
-    robot_description = xacro.process_file(xacro_file).toxml()
-
-    foxglove_bridge_launch = os.path.join(
-        get_package_share_directory('foxglove_bridge'),
-        'launch',
-        'foxglove_bridge_launch.xml'
-    )
+    # Process XACRO file with parameters
+    robot_description_raw = xacro.process_file(
+        xacro_file, mappings={"use_mock_hardware": use_mock_hardware_value}
+    ).toxml()
+    robot_description = {"robot_description": robot_description_raw}
 
     # Nodes
     nodes: List = [
         # Robot state publisher
         Node(
-            package='robot_state_publisher',
-            executable='robot_state_publisher',
-            name='robot_state_publisher',
-            output='screen',
-            parameters=[{
-                'robot_description': robot_description
-            }]
+            package="robot_state_publisher",
+            executable="robot_state_publisher",
+            name="robot_state_publisher",
+            output="screen",
+            parameters=[robot_description],
         ),
         # Joint state publisher (same for both hands)
         Node(
-            package='joint_state_publisher',
-            executable='joint_state_publisher',
-            name='joint_state_publisher',
-            output='screen',
-            parameters=[{
-                'zeros.joint2': 0.0,
-                'zeros.thumb_yaw_joint': 1.0,
-                'zeros.thumb_pitch_joint': 0.5,
-                'zeros.index_proximal_joint': 0.7,
-                'zeros.middle_proximal_joint': 0.7,
-                'zeros.ring_proximal_joint': 0.7,
-                'zeros.pinky_proximal_joint': 0.7
-            }]
+            package="joint_state_publisher",
+            executable="joint_state_publisher",
+            name="joint_state_publisher",
+            output="screen",
+            parameters=[
+                {
+                    "zeros.joint2": 0.0,
+                    "zeros.thumb_yaw_joint": 1.0,
+                    "zeros.thumb_pitch_joint": 0.5,
+                    "zeros.index_proximal_joint": 0.7,
+                    "zeros.middle_proximal_joint": 0.7,
+                    "zeros.ring_proximal_joint": 0.7,
+                    "zeros.pinky_proximal_joint": 0.7,
+                }
+            ],
         ),
-        # Foxglove bridge for web-based visualization
-        IncludeLaunchDescription(
-            FrontendLaunchDescriptionSource(foxglove_bridge_launch)
-        )
     ]
 
     return nodes
@@ -111,13 +114,17 @@ def generate_launch_description() -> LaunchDescription:
     """Generate launch description for Agilex Piper Arm with Ruiyan Hand Foxglove visualization."""
     # Launch arguments
     hand_side_arg = DeclareLaunchArgument(
-        'hand_side',
-        default_value='left',
-        description='Which hand to use: left or right',
-        choices=['left', 'right']
+        "hand_side",
+        default_value="right",
+        description="Which hand to use: left or right",
+        choices=["left", "right"],
+    )
+    use_mock_hardware_arg = DeclareLaunchArgument(
+        "use_mock_hardware",
+        default_value="true",
+        description="Use mock hardware for testing (true/false)",
     )
 
-    return LaunchDescription([
-        hand_side_arg,
-        OpaqueFunction(function=launch_setup)
-    ])
+    return LaunchDescription(
+        [hand_side_arg, use_mock_hardware_arg, OpaqueFunction(function=launch_setup)]
+    )
