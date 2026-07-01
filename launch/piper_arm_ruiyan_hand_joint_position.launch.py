@@ -61,13 +61,17 @@ NOTE: Use 'use_mock_hardware:=true' for simulation or safe testing without physi
 import os
 from typing import List
 
-import xacro, yaml
+import xacro
+import yaml
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import (
     DeclareLaunchArgument,
     OpaqueFunction,
+    RegisterEventHandler,
+    TimerAction,
 )
+from launch.event_handlers import OnProcessExit
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
@@ -78,7 +82,7 @@ def list_to_str(items: list, separator: str = " ") -> str:
     return separator.join(string_items)
 
 
-def launch_setup(context, *args, **kwargs) -> List[Node]:
+def launch_setup(context, *args, **kwargs) -> List:
     """Setup function to evaluate launch configurations at runtime."""
     # Get launch configurations
     use_mock_hardware_value = LaunchConfiguration("use_mock_hardware").perform(context)
@@ -117,7 +121,7 @@ def launch_setup(context, *args, **kwargs) -> List[Node]:
                     }
                 )
 
-    # Get package directories
+    # Get package directory
     pkg_share = get_package_share_directory("piper_arm_ruiyan_hand_bringup")
 
     # Select and process the appropriate XACRO file based on hand side
@@ -146,7 +150,7 @@ def launch_setup(context, *args, **kwargs) -> List[Node]:
 
     robot_description = {"robot_description": robot_description_raw}
 
-    # Controller configurations from local package
+    # Controller configuration files
     controller_config = os.path.join(
         pkg_share,
         "config",
@@ -173,100 +177,134 @@ def launch_setup(context, *args, **kwargs) -> List[Node]:
         "ruiyan_rh2_hand_joint_position_controller.yaml",
     )
 
-    # Nodes
-    nodes: List[Node] = [
-        # Controller manager for both arm and hand
-        Node(
-            package="controller_manager",
-            executable="ros2_control_node",
-            name="controller_manager",
-            output="screen",
-            parameters=[
-                robot_description,
-                controller_config,
-                gpio_config,
-                hand_position_config,
-                joint_config,
-            ],
-            remappings=[
-                ("/controller_manager/robot_description", "/robot_description"),
-            ],
-        ),
-        # Robot state publisher for combined system
-        Node(
-            package="robot_state_publisher",
-            executable="robot_state_publisher",
-            name="robot_state_publisher",
-            output="screen",
-            parameters=[robot_description],
-        ),
-        # Joint state broadcaster (publishes states from both arm and hand)
-        Node(
-            package="controller_manager",
-            executable="spawner",
-            name="joint_state_broadcaster_spawner",
-            output="screen",
-            arguments=[
-                "joint_state_broadcaster",
-                "--controller-manager",
-                "/controller_manager",
-            ],
-        ),
-        # Joint position controller spawner
-        Node(
-            package="controller_manager",
-            executable="spawner",
-            name="joint_position_controller_spawner",
-            output="screen",
-            arguments=[
-                "agilex_piper_joint_position_controller",
-                "--controller-manager",
-                "/controller_manager",
-            ],
-        ),
-        # GPIO controller for extended arm features
-        Node(
-            package="controller_manager",
-            executable="spawner",
-            name="gpio_controller_spawner",
-            output="screen",
-            arguments=[
-                "agilex_piper_gpio_controller",
-                "--controller-manager",
-                "/controller_manager",
-            ],
-        ),
-        # Hand position controller
-        Node(
-            package="controller_manager",
-            executable="spawner",
-            name="hand_position_controller_spawner",
-            output="screen",
-            arguments=[
-                "ruiyan_rh2_hand_joint_position_controller",
-                "--controller-manager",
-                "/controller_manager",
-            ],
-        ),
-        # Hand gripper action adapter for gripper command interface
-        Node(
-            package="dexhand_utils",
-            executable="hand_gripper_action_adapter",
-            name="hand_gripper_action_adapter",
-            output="screen",
-            parameters=[
-                {
-                    "action_server_name": "gripper_cmd",
-                    "gripper_command_topic": "gripper_command",
-                    "position_controller_topic": "/ruiyan_rh2_hand_joint_position_controller/commands",
-                    "mapping_config_file": gripper_mapping_value,
-                    "execution_duration": 2.0,
-                }
-            ],
-        ),
-    ]
+    # Core nodes
+    ros2_control_node = Node(
+        package="controller_manager",
+        executable="ros2_control_node",
+        name="controller_manager",
+        output="screen",
+        parameters=[
+            robot_description,
+            controller_config,
+            gpio_config,
+            hand_position_config,
+            joint_config,
+        ],
+        remappings=[
+            ("/controller_manager/robot_description", "/robot_description"),
+        ],
+    )
 
-    return nodes
+    robot_state_publisher_node = Node(
+        package="robot_state_publisher",
+        executable="robot_state_publisher",
+        name="robot_state_publisher",
+        output="screen",
+        parameters=[robot_description],
+    )
+
+    hand_gripper_action_adapter_node = Node(
+        package="dexhand_utils",
+        executable="hand_gripper_action_adapter",
+        name="hand_gripper_action_adapter",
+        output="screen",
+        parameters=[
+            {
+                "action_server_name": "gripper_cmd",
+                "gripper_command_topic": "gripper_command",
+                "position_controller_topic": "/ruiyan_rh2_hand_joint_position_controller/commands",
+                "mapping_config_file": gripper_mapping_value,
+                "execution_duration": 2.0,
+            }
+        ],
+    )
+
+    # Spawners
+    joint_state_broadcaster_spawner = Node(
+        package="controller_manager",
+        executable="spawner",
+        name="joint_state_broadcaster_spawner",
+        output="screen",
+        arguments=[
+            "joint_state_broadcaster",
+            "--controller-manager",
+            "/controller_manager",
+        ],
+    )
+
+    gpio_controller_spawner = Node(
+        package="controller_manager",
+        executable="spawner",
+        name="gpio_controller_spawner",
+        output="screen",
+        arguments=[
+            "agilex_piper_gpio_controller",
+            "--controller-manager",
+            "/controller_manager",
+        ],
+    )
+
+    joint_position_controller_spawner = Node(
+        package="controller_manager",
+        executable="spawner",
+        name="joint_position_controller_spawner",
+        output="screen",
+        arguments=[
+            "agilex_piper_joint_position_controller",
+            "--controller-manager",
+            "/controller_manager",
+        ],
+    )
+
+    hand_position_controller_spawner = Node(
+        package="controller_manager",
+        executable="spawner",
+        name="hand_position_controller_spawner",
+        output="screen",
+        arguments=[
+            "ruiyan_rh2_hand_joint_position_controller",
+            "--controller-manager",
+            "/controller_manager",
+        ],
+    )
+
+    # Start first spawner after a short delay to allow controller_manager services to come up
+    delayed_first_spawner = TimerAction(
+        period=2.0,
+        actions=[joint_state_broadcaster_spawner],
+    )
+
+    # Sequential controller spawning to avoid controller_manager lock contention
+    start_gpio_after_jsb = RegisterEventHandler(
+        OnProcessExit(
+            target_action=joint_state_broadcaster_spawner,
+            on_exit=[gpio_controller_spawner],
+        )
+    )
+
+    start_joint_after_gpio = RegisterEventHandler(
+        OnProcessExit(
+            target_action=gpio_controller_spawner,
+            on_exit=[joint_position_controller_spawner],
+        )
+    )
+
+    start_hand_after_joint = RegisterEventHandler(
+        OnProcessExit(
+            target_action=joint_position_controller_spawner,
+            on_exit=[hand_position_controller_spawner],
+        )
+    )
+
+    return [
+        ros2_control_node,
+        robot_state_publisher_node,
+        hand_gripper_action_adapter_node,
+        delayed_first_spawner,
+        start_gpio_after_jsb,
+        start_joint_after_gpio,
+        start_hand_after_joint,
+    ]
 
 
 def generate_launch_description() -> LaunchDescription:
@@ -279,7 +317,9 @@ def generate_launch_description() -> LaunchDescription:
     )
 
     arm_speed_arg = DeclareLaunchArgument(
-        "arm_speed", default_value="10", description="Arm speed percentage (1-100)"
+        "arm_speed",
+        default_value="10",
+        description="Arm speed percentage (1-100)",
     )
     arm_can_interface_arg = DeclareLaunchArgument(
         "arm_can_interface",
