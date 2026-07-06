@@ -318,7 +318,7 @@ def generate_launch_description() -> LaunchDescription:
 
     arm_speed_arg = DeclareLaunchArgument(
         "arm_speed",
-        default_value="10",
+        default_value="50",
         description="Arm speed percentage (1-100)",
     )
     arm_can_interface_arg = DeclareLaunchArgument(
