@@ -33,10 +33,10 @@ Usage:
   ros2 launch piper_arm_ruiyan_hand_bringup piper_arm_ruiyan_hand_native_cartesian.launch.py arm_can_interface:=can1 hand_can_interface:=can2
 
   # For right hand configuration:
-  ros2 launch piper_arm_ruiyan_hand_bringup piper_arm_ruiyan_hand.launch.py hand_side:=right
+  ros2 launch piper_arm_ruiyan_hand_bringup piper_arm_ruiyan_hand_native_cartesian.launch.py hand_side:=right
 
   # For SIMULATION/TESTING without physical hardware (RECOMMENDED for testing):
-  ros2 launch piper_arm_ruiyan_hand_bringup piper_arm_ruiyan_hand.launch.py use_mock_hardware:=true
+  ros2 launch piper_arm_ruiyan_hand_bringup piper_arm_ruiyan_hand_cartesian.launch.py use_mock_hardware:=true
 
   Then connect Foxglove Studio to ws://<foxglove_bridge_ip>:8765
 

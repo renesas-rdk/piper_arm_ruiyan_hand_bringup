@@ -222,7 +222,7 @@ For physical operation:
 
 ## Notes
 
-- Use `use_mock_hardware:=true` with `piper_arm_ruiyan_hand.launch.py` for safe testing without physical hardware.
+- Use `use_mock_hardware:=true` with `piper_arm_ruiyan_hand_cartesian.launch.py` or `piper_arm_ruiyan_hand_joint_position.launch.py` for safe testing without physical hardware.
 - `piper_arm_ruiyan_hand_native_cartesian.launch.py` is intended for physical hardware and forces `use_mock_hardware` to `false`.
 - Default `hand_side` is `right` in both launch files.
 - The `gripper_mapping` argument should point to a valid mapping file accessible by the gripper adapter node.
